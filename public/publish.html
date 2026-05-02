@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>快递代取与跑腿服务 - 发布任务</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <a href="home.html" class="navbar-brand">🚀 快递跑腿服务</a>
+      <div class="navbar-menu">
+        <span class="wallet-badge" id="walletBadge">¥0.00</span>
+        <a href="home.html" class="navbar-link">首页</a>
+        <a href="publish.html" class="navbar-link active">发布任务</a>
+        <a href="tasks.html" class="navbar-link">接任务</a>
+        <a href="wallet.html" class="navbar-link">钱包</a>
+        <a href="#" class="navbar-link" id="logoutBtn">退出</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container main-content">
+    <h1 class="page-title">发布新任务</h1>
+    
+    <div class="card">
+      <h3 class="card-title" style="margin-bottom: 20px;">选择任务类型</h3>
+      
+      <div class="task-type-selector">
+        <div class="task-type-option" id="expressOption" data-type="express">
+          <div class="type-icon">📦</div>
+          <div class="type-name">快递代取</div>
+        </div>
+        <div class="task-type-option" id="foodOption" data-type="food">
+          <div class="type-icon">🍔</div>
+          <div class="type-name">外卖代取</div>
+        </div>
+      </div>
+      
+      <form id="expressForm" class="hidden">
+        <h3 class="card-title" style="margin-bottom: 20px;">快递信息</h3>
+        <div class="form-group">
+          <label for="stationLocation">快递站位置</label>
+          <input type="text" id="stationLocation" placeholder="例如：菜鸟驿站（XX小区店）" required>
+        </div>
+        <div class="form-group">
+          <label for="trackingNumber">快递单号</label>
+          <input type="text" id="trackingNumber" placeholder="请输入快递单号" required>
+        </div>
+        <div class="form-group">
+          <label for="expressName">收件人姓名</label>
+          <input type="text" id="expressName" placeholder="请输入收件人姓名" required>
+        </div>
+        <div class="form-group">
+          <label for="expressPhone">收件人手机号</label>
+          <input type="tel" id="expressPhone" placeholder="请输入收件人手机号" required>
+        </div>
+        <div class="form-group">
+          <label for="expressReward">打赏金额（元）</label>
+          <input type="number" id="expressReward" placeholder="请输入打赏金额" min="1" step="0.01" required>
+        </div>
+        <button type="submit" class="btn btn-primary">发布快递任务</button>
+      </form>
+      
+      <form id="foodForm" class="hidden">
+        <h3 class="card-title" style="margin-bottom: 20px;">外卖信息</h3>
+        <div class="form-group">
+          <label for="foodPhone">外卖手机号</label>
+          <input type="tel" id="foodPhone" placeholder="请输入外卖订单手机号" required>
+        </div>
+        <div class="form-group">
+          <label for="merchant">外卖商家</label>
+          <input type="text" id="merchant" placeholder="请输入外卖商家名称" required>
+        </div>
+        <div class="form-group">
+          <label>外卖订单图片（选填）</label>
+          <label class="file-input-label">
+            <input type="file" id="foodImage" accept="image/*">
+            点击上传图片
+          </label>
+          <img id="foodImagePreview" class="image-preview" alt="预览">
+        </div>
+        <div class="form-group">
+          <label for="foodReward">打赏金额（元）</label>
+          <input type="number" id="foodReward" placeholder="请输入打赏金额" min="1" step="0.01" required>
+        </div>
+        <button type="submit" class="btn btn-primary">发布外卖任务</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/utils.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      const API_BASE = '/api';
+      let selectedTaskType = null;
+      
+      function checkAuthAndInit() {
+        const user = getCurrentUser();
+        if (!user) {
+          window.location.href = 'index.html';
+          return false;
+        }
+        return true;
+      }
+      
+      if (!checkAuthAndInit()) return;
+      
+      updateWalletDisplay();
+      setupTaskTypeSelection();
+      setupFormSubmissions();
+      setupImagePreview();
+      setupLogout();
+      
+      function setupLogout() {
+        const logoutBtn = document.getElementById('logoutBtn');
+        if (logoutBtn) {
+          logoutBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            clearCurrentUser();
+            showToast('已退出登录');
+            setTimeout(function() {
+              window.location.href = 'index.html';
+            }, 1000);
+          });
+        }
+      }
+      
+      function setupTaskTypeSelection() {
+        const expressOption = document.getElementById('expressOption');
+        const foodOption = document.getElementById('foodOption');
+        const expressForm = document.getElementById('expressForm');
+        const foodForm = document.getElementById('foodForm');
+        
+        if (expressOption) {
+          expressOption.addEventListener('click', function() {
+            selectedTaskType = 'express';
+            expressOption.classList.add('selected');
+            foodOption.classList.remove('selected');
+            expressForm.classList.remove('hidden');
+            foodForm.classList.add('hidden');
+          });
+        }
+        
+        if (foodOption) {
+          foodOption.addEventListener('click', function() {
+            selectedTaskType = 'food';
+            foodOption.classList.add('selected');
+            expressOption.classList.remove('selected');
+            foodForm.classList.remove('hidden');
+            expressForm.classList.add('hidden');
+          });
+        }
+      }
+      
+      function setupImagePreview() {
+        const foodImage = document.getElementById('foodImage');
+        const preview = document.getElementById('foodImagePreview');
+        
+        if (foodImage && preview) {
+          foodImage.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+              const reader = new FileReader();
+              reader.onload = function(e) {
+                preview.src = e.target.result;
+                preview.classList.add('show');
+              };
+              reader.readAsDataURL(file);
+            }
+          });
+        }
+      }
+      
+      function setupFormSubmissions() {
+        const expressForm = document.getElementById('expressForm');
+        const foodForm = document.getElementById('foodForm');
+        
+        if (expressForm) {
+          expressForm.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const user = getCurrentUser();
+            const formData = new FormData();
+            formData.append('publisherId', user.id);
+            formData.append('taskType', 'express');
+            formData.append('stationLocation', document.getElementById('stationLocation').value);
+            formData.append('trackingNumber', document.getElementById('trackingNumber').value);
+            formData.append('name', document.getElementById('expressName').value);
+            formData.append('phone', document.getElementById('expressPhone').value);
+            formData.append('reward', document.getElementById('expressReward').value);
+            
+            await submitTask(formData);
+          });
+        }
+        
+        if (foodForm) {
+          foodForm.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const user = getCurrentUser();
+            const formData = new FormData();
+            formData.append('publisherId', user.id);
+            formData.append('taskType', 'food');
+            formData.append('foodPhone', document.getElementById('foodPhone').value);
+            formData.append('merchant', document.getElementById('merchant').value);
+            formData.append('reward', document.getElementById('foodReward').value);
+            
+            const foodImage = document.getElementById('foodImage');
+            if (foodImage && foodImage.files[0]) {
+              formData.append('foodImage', foodImage.files[0]);
+            }
+            
+            await submitTask(formData);
+          });
+        }
+      }
+      
+      async function submitTask(formData) {
+        try {
+          const response = await fetch(API_BASE + '/tasks/publish', {
+            method: 'POST',
+            body: formData
+          });
+          
+          const data = await response.json();
+          
+          if (data.success) {
+            showToast('任务发布成功！');
+            updateWalletDisplay();
+            setTimeout(function() {
+              window.location.href = 'my-tasks.html';
+            }, 1500);
+          } else {
+            showToast(data.message, 'error');
+          }
+        } catch (err) {
+          showToast('发布失败，请稍后重试', 'error');
+          console.error(err);
+        }
+      }
+    });
+  </script>
+</body>
+</html>
