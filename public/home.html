@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>快递代取与跑腿服务 - 首页</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <a href="home.html" class="navbar-brand">🚀 快递跑腿服务</a>
+      <div class="navbar-menu">
+        <span class="wallet-badge" id="walletBadge">¥0.00</span>
+        <a href="home.html" class="navbar-link active">首页</a>
+        <a href="publish.html" class="navbar-link">发布任务</a>
+        <a href="tasks.html" class="navbar-link">接任务</a>
+        <a href="wallet.html" class="navbar-link">钱包</a>
+        <a href="#" class="navbar-link" id="logoutBtn">退出</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container main-content">
+    <h1 class="page-title">欢迎使用快递跑腿服务</h1>
+    
+    <div class="dashboard-grid">
+      <div class="dashboard-card" onclick="window.location.href='publish.html'">
+        <div class="dashboard-icon icon-publish">📦</div>
+        <h3>发布任务</h3>
+        <p>发布快递或外卖代取任务</p>
+      </div>
+      
+      <div class="dashboard-card" onclick="window.location.href='tasks.html'">
+        <div class="dashboard-icon icon-accept">🏃</div>
+        <h3>接取任务</h3>
+        <p>查看并接取待完成的任务</p>
+      </div>
+      
+      <div class="dashboard-card" onclick="window.location.href='wallet.html'">
+        <div class="dashboard-icon icon-wallet">💰</div>
+        <h3>我的钱包</h3>
+        <p>查看余额、充值及交易记录</p>
+      </div>
+      
+      <div class="dashboard-card" onclick="window.location.href='my-tasks.html'">
+        <div class="dashboard-icon icon-history">📋</div>
+        <h3>我的任务</h3>
+        <p>查看我发布和接取的任务</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/utils.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!checkAuth()) return;
+      updateWalletDisplay();
+    });
+    
+    document.getElementById('logoutBtn').addEventListener('click', (e) => {
+      e.preventDefault();
+      clearCurrentUser();
+      showToast('已退出登录');
+      setTimeout(() => {
+        window.location.href = 'index.html';
+      }, 1000);
+    });
+  </script>
+</body>
+</html>

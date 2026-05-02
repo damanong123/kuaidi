@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>快递代取与跑腿服务 - 接任务</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <a href="home.html" class="navbar-brand">🚀 快递跑腿服务</a>
+      <div class="navbar-menu">
+        <span class="wallet-badge" id="walletBadge">¥0.00</span>
+        <a href="home.html" class="navbar-link">首页</a>
+        <a href="publish.html" class="navbar-link">发布任务</a>
+        <a href="tasks.html" class="navbar-link active">接任务</a>
+        <a href="wallet.html" class="navbar-link">钱包</a>
+        <a href="#" class="navbar-link" id="logoutBtn">退出</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container main-content">
+    <h1 class="page-title">可接取的任务</h1>
+    
+    <div class="tasks-filter">
+      <button class="filter-btn active" data-filter="all">全部</button>
+      <button class="filter-btn" data-filter="express">快递代取</button>
+      <button class="filter-btn" data-filter="food">外卖代取</button>
+    </div>
+    
+    <div id="tasksList"></div>
+    
+    <div id="emptyState" class="card hidden">
+      <div class="empty-state">
+        <div class="empty-state-icon">📭</div>
+        <div class="empty-state-text">暂无待接取的任务</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/utils.js"></script>
+  <script>
+    const API_BASE = '/api';
+    let currentFilter = 'all';
+    let allTasks = [];
+    
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!checkAuth()) return;
+      updateWalletDisplay();
+      loadTasks();
+      setupFilters();
+    });
+    
+    function setupFilters() {
+      const filterBtns = document.querySelectorAll('.filter-btn');
+      filterBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          filterBtns.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentFilter = btn.dataset.filter;
+          renderTasks();
+        });
+      });
+    }
+    
+    async function loadTasks() {
+      try {
+        const response = await fetch(`${API_BASE}/tasks/available`);
+        const data = await response.json();
+        
+        if (data.success) {
+          allTasks = data.tasks;
+          renderTasks();
+        }
+      } catch (err) {
+        console.error('加载任务失败:', err);
+        showToast('加载任务失败', 'error');
+      }
+    }
+    
+    function renderTasks() {
+      const tasksList = document.getElementById('tasksList');
+      const emptyState = document.getElementById('emptyState');
+      
+      let filteredTasks = allTasks;
+      if (currentFilter !== 'all') {
+        filteredTasks = allTasks.filter(t => t.taskType === currentFilter);
+      }
+      
+      if (filteredTasks.length === 0) {
+        tasksList.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      
+      emptyState.classList.add('hidden');
+      tasksList.innerHTML = filteredTasks.map(task => createTaskCard(task)).join('');
+      
+      document.querySelectorAll('.accept-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const taskId = btn.dataset.taskId;
+          await acceptTask(taskId);
+        });
+      });
+    }
+    
+    function createTaskCard(task) {
+      const typeBadgeClass = task.taskType === 'express' ? 'task-type-express' : 'task-type-food';
+      const typeText = getTaskTypeText(task.taskType);
+      
+      let extraInfo = '';
+      if (task.taskType === 'express') {
+        extraInfo = `
+          <div class="task-info">
+            <div class="info-item">
+              <span class="info-label">快递站位置</span>
+              <span class="info-value">${task.stationLocation}</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">快递单号</span>
+              <span class="info-value">${task.trackingNumber}</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">收件人</span>
+              <span class="info-value">${task.name}</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">联系电话</span>
+              <span class="info-value">${task.phone}</span>
+            </div>
+          </div>
+        `;
+      } else {
+        const imageHtml = task.foodImage ? `<img src="${task.foodImage}" class="task-image" alt="外卖图片">` : '';
+        extraInfo = `
+          <div class="task-info">
+            <div class="info-item">
+              <span class="info-label">外卖手机号</span>
+              <span class="info-value">${task.foodPhone}</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">外卖商家</span>
+              <span class="info-value">${task.merchant}</span>
+            </div>
+          </div>
+          ${imageHtml}
+        `;
+      }
+      
+      return `
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="task-type-badge ${typeBadgeClass}">${typeText}</span>
+              <span class="task-status status-pending">待接取</span>
+            </div>
+            <span class="reward-badge">¥${task.reward.toFixed(2)}</span>
+          </div>
+          ${extraInfo}
+          <div class="info-item" style="margin-bottom: 15px;">
+            <span class="info-label">发布时间</span>
+            <span class="info-value">${formatDate(task.createdAt)}</span>
+          </div>
+          <div class="action-buttons">
+            <button class="btn btn-success btn-small accept-btn" data-task-id="${task.id}">
+              立即接取
+            </button>
+          </div>
+        </div>
+      `;
+    }
+    
+    async function acceptTask(taskId) {
+      const user = getCurrentUser();
+      
+      try {
+        const response = await fetch(`${API_BASE}/tasks/accept`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            taskId,
+            receiverId: user.id
+          })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          showToast('任务接取成功！');
+          setTimeout(() => {
+            window.location.href = 'my-tasks.html';
+          }, 1500);
+        } else {
+          showToast(data.message, 'error');
+        }
+      } catch (err) {
+        showToast('接取失败，请稍后重试', 'error');
+        console.error(err);
+      }
+    }
+    
+    document.getElementById('logoutBtn').addEventListener('click', (e) => {
+      e.preventDefault();
+      clearCurrentUser();
+      showToast('已退出登录');
+      setTimeout(() => {
+        window.location.href = 'index.html';
+      }, 1000);
+    });
+  </script>
+</body>
+</html>
