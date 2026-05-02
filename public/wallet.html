@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>快递代取与跑腿服务 - 我的钱包</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <a href="home.html" class="navbar-brand">🚀 快递跑腿服务</a>
+      <div class="navbar-menu">
+        <span class="wallet-badge" id="walletBadge">¥0.00</span>
+        <a href="home.html" class="navbar-link">首页</a>
+        <a href="publish.html" class="navbar-link">发布任务</a>
+        <a href="tasks.html" class="navbar-link">接任务</a>
+        <a href="wallet.html" class="navbar-link active">钱包</a>
+        <a href="#" class="navbar-link" id="logoutBtn">退出</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container main-content">
+    <h1 class="page-title">我的钱包</h1>
+    
+    <div class="wallet-header">
+      <div class="wallet-label">账户余额</div>
+      <div class="wallet-balance" id="balanceDisplay">¥0.00</div>
+      <div class="wallet-label">当前用户：<span id="usernameDisplay"></span></div>
+    </div>
+    
+    <div class="recharge-section">
+      <h3 class="card-title" style="margin-bottom: 20px;">充值金额</h3>
+      
+      <div class="recharge-options">
+        <div class="recharge-option" data-amount="10">
+          <div class="recharge-amount">¥10</div>
+        </div>
+        <div class="recharge-option" data-amount="20">
+          <div class="recharge-amount">¥20</div>
+        </div>
+        <div class="recharge-option" data-amount="50">
+          <div class="recharge-amount">¥50</div>
+        </div>
+        <div class="recharge-option" data-amount="100">
+          <div class="recharge-amount">¥100</div>
+        </div>
+      </div>
+      
+      <div class="form-group">
+        <label for="customAmount">自定义金额（元）</label>
+        <input type="number" id="customAmount" placeholder="输入其他金额" min="1" step="0.01">
+      </div>
+      
+      <button class="btn btn-primary" id="rechargeBtn">立即充值</button>
+    </div>
+    
+    <div class="transactions-list">
+      <h3 class="card-title" style="margin-bottom: 20px;">交易记录</h3>
+      <div id="transactionsList"></div>
+      <div id="transactionsEmpty" class="empty-state hidden">
+        <div class="empty-state-icon">📜</div>
+        <div class="empty-state-text">暂无交易记录</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/utils.js"></script>
+  <script>
+    const API_BASE = '/api';
+    let selectedAmount = null;
+    
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!checkAuth()) return;
+      updateWalletDisplay();
+      loadUserInfo();
+      loadTransactions();
+      setupRechargeOptions();
+    });
+    
+    function loadUserInfo() {
+      const user = getCurrentUser();
+      if (user) {
+        document.getElementById('usernameDisplay').textContent = user.username;
+      }
+    }
+    
+    function setupRechargeOptions() {
+      const options = document.querySelectorAll('.recharge-option');
+      const customInput = document.getElementById('customAmount');
+      
+      options.forEach(option => {
+        option.addEventListener('click', () => {
+          options.forEach(o => o.classList.remove('selected'));
+          option.classList.add('selected');
+          customInput.value = '';
+          selectedAmount = parseFloat(option.dataset.amount);
+        });
+      });
+      
+      customInput.addEventListener('input', () => {
+        options.forEach(o => o.classList.remove('selected'));
+        const value = parseFloat(customInput.value);
+        selectedAmount = isNaN(value) || value <= 0 ? null : value;
+      });
+      
+      document.getElementById('rechargeBtn').addEventListener('click', recharge);
+    }
+    
+    async function recharge() {
+      if (!selectedAmount) {
+        showToast('请选择或输入充值金额', 'error');
+        return;
+      }
+      
+      const user = getCurrentUser();
+      
+      try {
+        const response = await fetch(`${API_BASE}/wallet/recharge`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: user.id,
+            amount: selectedAmount
+          })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          showToast(`充值成功！已充值 ¥${selectedAmount.toFixed(2)}`);
+          document.getElementById('balanceDisplay').textContent = `¥${data.newBalance.toFixed(2)}`;
+          updateWalletDisplay();
+          selectedAmount = null;
+          document.querySelectorAll('.recharge-option').forEach(o => o.classList.remove('selected'));
+          document.getElementById('customAmount').value = '';
+          loadTransactions();
+        } else {
+          showToast(data.message, 'error');
+        }
+      } catch (err) {
+        showToast('充值失败，请稍后重试', 'error');
+        console.error(err);
+      }
+    }
+    
+    async function loadTransactions() {
+      const user = getCurrentUser();
+      const list = document.getElementById('transactionsList');
+      const empty = document.getElementById('transactionsEmpty');
+      
+      try {
+        const response = await fetch(`${API_BASE}/transactions?userId=${user.id}`);
+        const data = await response.json();
+        
+        if (data.success && data.transactions.length > 0) {
+          empty.classList.add('hidden');
+          
+          const sortedTransactions = data.transactions.sort((a, b) => 
+            new Date(b.createdAt) - new Date(a.createdAt)
+          );
+          
+          list.innerHTML = sortedTransactions.map(t => createTransactionItem(t)).join('');
+        } else {
+          list.innerHTML = '';
+          empty.classList.remove('hidden');
+        }
+      } catch (err) {
+        console.error('加载交易记录失败:', err);
+      }
+    }
+    
+    function createTransactionItem(transaction) {
+      let iconClass = '';
+      let amountClass = '';
+      let amountPrefix = '';
+      
+      switch (transaction.type) {
+        case 'recharge':
+          iconClass = 'icon-recharge';
+          amountClass = 'amount-positive';
+          amountPrefix = '+';
+          break;
+        case 'income':
+          iconClass = 'icon-income';
+          amountClass = 'amount-positive';
+          amountPrefix = '+';
+          break;
+        case 'freeze':
+          iconClass = 'icon-freeze';
+          amountClass = 'amount-negative';
+          amountPrefix = '-';
+          break;
+      }
+      
+      let iconEmoji = '';
+      switch (transaction.type) {
+        case 'recharge':
+          iconEmoji = '💳';
+          break;
+        case 'income':
+          iconEmoji = '💰';
+          break;
+        case 'freeze':
+          iconEmoji = '🔒';
+          break;
+      }
+      
+      return `
+        <div class="transaction-item">
+          <div class="transaction-left">
+            <div class="transaction-icon ${iconClass}">${iconEmoji}</div>
+            <div class="transaction-info">
+              <h4>${transaction.description}</h4>
+              <p>${formatDate(transaction.createdAt)}</p>
+            </div>
+          </div>
+          <div class="transaction-amount ${amountClass}">
+            ${amountPrefix}¥${transaction.amount.toFixed(2)}
+          </div>
+        </div>
+      `;
+    }
+    
+    document.getElementById('logoutBtn').addEventListener('click', (e) => {
+      e.preventDefault();
+      clearCurrentUser();
+      showToast('已退出登录');
+      setTimeout(() => {
+        window.location.href = 'index.html';
+      }, 1000);
+    });
+  </script>
+</body>
+</html>
