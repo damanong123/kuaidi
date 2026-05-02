@@ -53,18 +53,35 @@
 
   <script src="js/utils.js"></script>
   <script>
-    document.addEventListener('DOMContentLoaded', () => {
-      if (!checkAuth()) return;
+    document.addEventListener('DOMContentLoaded', function() {
+      
+      function checkAuthAndInit() {
+        const user = getCurrentUser();
+        if (!user) {
+          window.location.href = 'index.html';
+          return false;
+        }
+        return true;
+      }
+      
+      if (!checkAuthAndInit()) return;
+      
       updateWalletDisplay();
-    });
-    
-    document.getElementById('logoutBtn').addEventListener('click', (e) => {
-      e.preventDefault();
-      clearCurrentUser();
-      showToast('已退出登录');
-      setTimeout(() => {
-        window.location.href = 'index.html';
-      }, 1000);
+      setupLogout();
+      
+      function setupLogout() {
+        const logoutBtn = document.getElementById('logoutBtn');
+        if (logoutBtn) {
+          logoutBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            clearCurrentUser();
+            showToast('已退出登录');
+            setTimeout(function() {
+              window.location.href = 'index.html';
+            }, 1000);
+          });
+        }
+      }
     });
   </script>
 </body>

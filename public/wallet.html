@@ -68,168 +68,175 @@
 
   <script src="js/utils.js"></script>
   <script>
-    const API_BASE = '/api';
-    let selectedAmount = null;
-    
-    document.addEventListener('DOMContentLoaded', () => {
-      if (!checkAuth()) return;
+    document.addEventListener('DOMContentLoaded', function() {
+      const API_BASE = '/api';
+      let selectedAmount = null;
+      
+      function checkAuthAndInit() {
+        const user = getCurrentUser();
+        if (!user) {
+          window.location.href = 'index.html';
+          return false;
+        }
+        return true;
+      }
+      
+      if (!checkAuthAndInit()) return;
+      
       updateWalletDisplay();
+      setupLogout();
       loadUserInfo();
       loadTransactions();
       setupRechargeOptions();
-    });
-    
-    function loadUserInfo() {
-      const user = getCurrentUser();
-      if (user) {
-        document.getElementById('usernameDisplay').textContent = user.username;
-      }
-    }
-    
-    function setupRechargeOptions() {
-      const options = document.querySelectorAll('.recharge-option');
-      const customInput = document.getElementById('customAmount');
       
-      options.forEach(option => {
-        option.addEventListener('click', () => {
-          options.forEach(o => o.classList.remove('selected'));
-          option.classList.add('selected');
-          customInput.value = '';
-          selectedAmount = parseFloat(option.dataset.amount);
-        });
-      });
-      
-      customInput.addEventListener('input', () => {
-        options.forEach(o => o.classList.remove('selected'));
-        const value = parseFloat(customInput.value);
-        selectedAmount = isNaN(value) || value <= 0 ? null : value;
-      });
-      
-      document.getElementById('rechargeBtn').addEventListener('click', recharge);
-    }
-    
-    async function recharge() {
-      if (!selectedAmount) {
-        showToast('请选择或输入充值金额', 'error');
-        return;
+      function setupLogout() {
+        const logoutBtn = document.getElementById('logoutBtn');
+        if (logoutBtn) {
+          logoutBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            clearCurrentUser();
+            showToast('已退出登录');
+            setTimeout(function() {
+              window.location.href = 'index.html';
+            }, 1000);
+          });
+        }
       }
       
-      const user = getCurrentUser();
+      function loadUserInfo() {
+        const user = getCurrentUser();
+        if (user) {
+          document.getElementById('usernameDisplay').textContent = user.username;
+        }
+      }
       
-      try {
-        const response = await fetch(`${API_BASE}/wallet/recharge`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            userId: user.id,
-            amount: selectedAmount
-          })
+      function setupRechargeOptions() {
+        const options = document.querySelectorAll('.recharge-option');
+        const customInput = document.getElementById('customAmount');
+        
+        options.forEach(function(option) {
+          option.addEventListener('click', function() {
+            options.forEach(function(o) { o.classList.remove('selected'); });
+            option.classList.add('selected');
+            customInput.value = '';
+            selectedAmount = parseFloat(option.dataset.amount);
+          });
         });
         
-        const data = await response.json();
+        customInput.addEventListener('input', function() {
+          options.forEach(function(o) { o.classList.remove('selected'); });
+          const value = parseFloat(customInput.value);
+          selectedAmount = isNaN(value) || value <= 0 ? null : value;
+        });
         
-        if (data.success) {
-          showToast(`充值成功！已充值 ¥${selectedAmount.toFixed(2)}`);
-          document.getElementById('balanceDisplay').textContent = `¥${data.newBalance.toFixed(2)}`;
-          updateWalletDisplay();
-          selectedAmount = null;
-          document.querySelectorAll('.recharge-option').forEach(o => o.classList.remove('selected'));
-          document.getElementById('customAmount').value = '';
-          loadTransactions();
-        } else {
-          showToast(data.message, 'error');
-        }
-      } catch (err) {
-        showToast('充值失败，请稍后重试', 'error');
-        console.error(err);
+        document.getElementById('rechargeBtn').addEventListener('click', recharge);
       }
-    }
-    
-    async function loadTransactions() {
-      const user = getCurrentUser();
-      const list = document.getElementById('transactionsList');
-      const empty = document.getElementById('transactionsEmpty');
       
-      try {
-        const response = await fetch(`${API_BASE}/transactions?userId=${user.id}`);
-        const data = await response.json();
+      async function recharge() {
+        if (!selectedAmount) {
+          showToast('请选择或输入充值金额', 'error');
+          return;
+        }
         
-        if (data.success && data.transactions.length > 0) {
-          empty.classList.add('hidden');
+        const user = getCurrentUser();
+        
+        try {
+          const response = await fetch(API_BASE + '/wallet/recharge', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              userId: user.id,
+              amount: selectedAmount
+            })
+          });
           
-          const sortedTransactions = data.transactions.sort((a, b) => 
-            new Date(b.createdAt) - new Date(a.createdAt)
-          );
+          const data = await response.json();
           
-          list.innerHTML = sortedTransactions.map(t => createTransactionItem(t)).join('');
-        } else {
-          list.innerHTML = '';
-          empty.classList.remove('hidden');
+          if (data.success) {
+            showToast('充值成功！已充值 ¥' + selectedAmount.toFixed(2));
+            document.getElementById('balanceDisplay').textContent = '¥' + data.newBalance.toFixed(2);
+            updateWalletDisplay();
+            selectedAmount = null;
+            document.querySelectorAll('.recharge-option').forEach(function(o) { o.classList.remove('selected'); });
+            document.getElementById('customAmount').value = '';
+            loadTransactions();
+          } else {
+            showToast(data.message, 'error');
+          }
+        } catch (err) {
+          showToast('充值失败，请稍后重试', 'error');
+          console.error(err);
         }
-      } catch (err) {
-        console.error('加载交易记录失败:', err);
-      }
-    }
-    
-    function createTransactionItem(transaction) {
-      let iconClass = '';
-      let amountClass = '';
-      let amountPrefix = '';
-      
-      switch (transaction.type) {
-        case 'recharge':
-          iconClass = 'icon-recharge';
-          amountClass = 'amount-positive';
-          amountPrefix = '+';
-          break;
-        case 'income':
-          iconClass = 'icon-income';
-          amountClass = 'amount-positive';
-          amountPrefix = '+';
-          break;
-        case 'freeze':
-          iconClass = 'icon-freeze';
-          amountClass = 'amount-negative';
-          amountPrefix = '-';
-          break;
       }
       
-      let iconEmoji = '';
-      switch (transaction.type) {
-        case 'recharge':
-          iconEmoji = '💳';
-          break;
-        case 'income':
-          iconEmoji = '💰';
-          break;
-        case 'freeze':
-          iconEmoji = '🔒';
-          break;
+      async function loadTransactions() {
+        const user = getCurrentUser();
+        const list = document.getElementById('transactionsList');
+        const empty = document.getElementById('transactionsEmpty');
+        
+        try {
+          const response = await fetch(API_BASE + '/transactions?userId=' + user.id);
+          const data = await response.json();
+          
+          if (data.success && data.transactions.length > 0) {
+            empty.classList.add('hidden');
+            
+            const sortedTransactions = data.transactions.sort(function(a, b) { 
+              return new Date(b.createdAt) - new Date(a.createdAt);
+            });
+            
+            list.innerHTML = sortedTransactions.map(function(t) { return createTransactionItem(t); }).join('');
+          } else {
+            list.innerHTML = '';
+            empty.classList.remove('hidden');
+          }
+        } catch (err) {
+          console.error('加载交易记录失败:', err);
+        }
       }
       
-      return `
-        <div class="transaction-item">
-          <div class="transaction-left">
-            <div class="transaction-icon ${iconClass}">${iconEmoji}</div>
-            <div class="transaction-info">
-              <h4>${transaction.description}</h4>
-              <p>${formatDate(transaction.createdAt)}</p>
+      function createTransactionItem(transaction) {
+        let iconClass = '';
+        let amountClass = '';
+        let amountPrefix = '';
+        let iconEmoji = '';
+        
+        switch (transaction.type) {
+          case 'recharge':
+            iconClass = 'icon-recharge';
+            amountClass = 'amount-positive';
+            amountPrefix = '+';
+            iconEmoji = '💳';
+            break;
+          case 'income':
+            iconClass = 'icon-income';
+            amountClass = 'amount-positive';
+            amountPrefix = '+';
+            iconEmoji = '💰';
+            break;
+          case 'freeze':
+            iconClass = 'icon-freeze';
+            amountClass = 'amount-negative';
+            amountPrefix = '-';
+            iconEmoji = '🔒';
+            break;
+        }
+        
+        return `
+          <div class="transaction-item">
+            <div class="transaction-left">
+              <div class="transaction-icon ${iconClass}">${iconEmoji}</div>
+              <div class="transaction-info">
+                <h4>${transaction.description}</h4>
+                <p>${formatDate(transaction.createdAt)}</p>
+              </div>
+            </div>
+            <div class="transaction-amount ${amountClass}">
+              ${amountPrefix}¥${transaction.amount.toFixed(2)}
             </div>
           </div>
-          <div class="transaction-amount ${amountClass}">
-            ${amountPrefix}¥${transaction.amount.toFixed(2)}
-          </div>
-        </div>
-      `;
-    }
-    
-    document.getElementById('logoutBtn').addEventListener('click', (e) => {
-      e.preventDefault();
-      clearCurrentUser();
-      showToast('已退出登录');
-      setTimeout(() => {
-        window.location.href = 'index.html';
-      }, 1000);
+        `;
+      }
     });
   </script>
 </body>

@@ -92,128 +92,154 @@
 
   <script src="js/utils.js"></script>
   <script>
-    const API_BASE = '/api';
-    let selectedTaskType = null;
-    
-    document.addEventListener('DOMContentLoaded', () => {
-      if (!checkAuth()) return;
+    document.addEventListener('DOMContentLoaded', function() {
+      const API_BASE = '/api';
+      let selectedTaskType = null;
+      
+      function checkAuthAndInit() {
+        const user = getCurrentUser();
+        if (!user) {
+          window.location.href = 'index.html';
+          return false;
+        }
+        return true;
+      }
+      
+      if (!checkAuthAndInit()) return;
+      
       updateWalletDisplay();
       setupTaskTypeSelection();
       setupFormSubmissions();
       setupImagePreview();
-    });
-    
-    function setupTaskTypeSelection() {
-      const expressOption = document.getElementById('expressOption');
-      const foodOption = document.getElementById('foodOption');
-      const expressForm = document.getElementById('expressForm');
-      const foodForm = document.getElementById('foodForm');
+      setupLogout();
       
-      expressOption.addEventListener('click', () => {
-        selectedTaskType = 'express';
-        expressOption.classList.add('selected');
-        foodOption.classList.remove('selected');
-        expressForm.classList.remove('hidden');
-        foodForm.classList.add('hidden');
-      });
-      
-      foodOption.addEventListener('click', () => {
-        selectedTaskType = 'food';
-        foodOption.classList.add('selected');
-        expressOption.classList.remove('selected');
-        foodForm.classList.remove('hidden');
-        expressForm.classList.add('hidden');
-      });
-    }
-    
-    function setupImagePreview() {
-      const foodImage = document.getElementById('foodImage');
-      const preview = document.getElementById('foodImagePreview');
-      
-      foodImage.addEventListener('change', (e) => {
-        const file = e.target.files[0];
-        if (file) {
-          const reader = new FileReader();
-          reader.onload = (e) => {
-            preview.src = e.target.result;
-            preview.classList.add('show');
-          };
-          reader.readAsDataURL(file);
+      function setupLogout() {
+        const logoutBtn = document.getElementById('logoutBtn');
+        if (logoutBtn) {
+          logoutBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            clearCurrentUser();
+            showToast('已退出登录');
+            setTimeout(function() {
+              window.location.href = 'index.html';
+            }, 1000);
+          });
         }
-      });
-    }
-    
-    function setupFormSubmissions() {
-      const expressForm = document.getElementById('expressForm');
-      const foodForm = document.getElementById('foodForm');
-      
-      expressForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        
-        const user = getCurrentUser();
-        const formData = new FormData();
-        formData.append('publisherId', user.id);
-        formData.append('taskType', 'express');
-        formData.append('stationLocation', document.getElementById('stationLocation').value);
-        formData.append('trackingNumber', document.getElementById('trackingNumber').value);
-        formData.append('name', document.getElementById('expressName').value);
-        formData.append('phone', document.getElementById('expressPhone').value);
-        formData.append('reward', document.getElementById('expressReward').value);
-        
-        await submitTask(formData);
-      });
-      
-      foodForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        
-        const user = getCurrentUser();
-        const formData = new FormData();
-        formData.append('publisherId', user.id);
-        formData.append('taskType', 'food');
-        formData.append('foodPhone', document.getElementById('foodPhone').value);
-        formData.append('merchant', document.getElementById('merchant').value);
-        formData.append('reward', document.getElementById('foodReward').value);
-        
-        const foodImage = document.getElementById('foodImage');
-        if (foodImage.files[0]) {
-          formData.append('foodImage', foodImage.files[0]);
-        }
-        
-        await submitTask(formData);
-      });
-    }
-    
-    async function submitTask(formData) {
-      try {
-        const response = await fetch(`${API_BASE}/tasks/publish`, {
-          method: 'POST',
-          body: formData
-        });
-        
-        const data = await response.json();
-        
-        if (data.success) {
-          showToast('任务发布成功！');
-          updateWalletDisplay();
-          setTimeout(() => {
-            window.location.href = 'my-tasks.html';
-          }, 1500);
-        } else {
-          showToast(data.message, 'error');
-        }
-      } catch (err) {
-        showToast('发布失败，请稍后重试', 'error');
-        console.error(err);
       }
-    }
-    
-    document.getElementById('logoutBtn').addEventListener('click', (e) => {
-      e.preventDefault();
-      clearCurrentUser();
-      showToast('已退出登录');
-      setTimeout(() => {
-        window.location.href = 'index.html';
-      }, 1000);
+      
+      function setupTaskTypeSelection() {
+        const expressOption = document.getElementById('expressOption');
+        const foodOption = document.getElementById('foodOption');
+        const expressForm = document.getElementById('expressForm');
+        const foodForm = document.getElementById('foodForm');
+        
+        if (expressOption) {
+          expressOption.addEventListener('click', function() {
+            selectedTaskType = 'express';
+            expressOption.classList.add('selected');
+            foodOption.classList.remove('selected');
+            expressForm.classList.remove('hidden');
+            foodForm.classList.add('hidden');
+          });
+        }
+        
+        if (foodOption) {
+          foodOption.addEventListener('click', function() {
+            selectedTaskType = 'food';
+            foodOption.classList.add('selected');
+            expressOption.classList.remove('selected');
+            foodForm.classList.remove('hidden');
+            expressForm.classList.add('hidden');
+          });
+        }
+      }
+      
+      function setupImagePreview() {
+        const foodImage = document.getElementById('foodImage');
+        const preview = document.getElementById('foodImagePreview');
+        
+        if (foodImage && preview) {
+          foodImage.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+              const reader = new FileReader();
+              reader.onload = function(e) {
+                preview.src = e.target.result;
+                preview.classList.add('show');
+              };
+              reader.readAsDataURL(file);
+            }
+          });
+        }
+      }
+      
+      function setupFormSubmissions() {
+        const expressForm = document.getElementById('expressForm');
+        const foodForm = document.getElementById('foodForm');
+        
+        if (expressForm) {
+          expressForm.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const user = getCurrentUser();
+            const formData = new FormData();
+            formData.append('publisherId', user.id);
+            formData.append('taskType', 'express');
+            formData.append('stationLocation', document.getElementById('stationLocation').value);
+            formData.append('trackingNumber', document.getElementById('trackingNumber').value);
+            formData.append('name', document.getElementById('expressName').value);
+            formData.append('phone', document.getElementById('expressPhone').value);
+            formData.append('reward', document.getElementById('expressReward').value);
+            
+            await submitTask(formData);
+          });
+        }
+        
+        if (foodForm) {
+          foodForm.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const user = getCurrentUser();
+            const formData = new FormData();
+            formData.append('publisherId', user.id);
+            formData.append('taskType', 'food');
+            formData.append('foodPhone', document.getElementById('foodPhone').value);
+            formData.append('merchant', document.getElementById('merchant').value);
+            formData.append('reward', document.getElementById('foodReward').value);
+            
+            const foodImage = document.getElementById('foodImage');
+            if (foodImage && foodImage.files[0]) {
+              formData.append('foodImage', foodImage.files[0]);
+            }
+            
+            await submitTask(formData);
+          });
+        }
+      }
+      
+      async function submitTask(formData) {
+        try {
+          const response = await fetch(API_BASE + '/tasks/publish', {
+            method: 'POST',
+            body: formData
+          });
+          
+          const data = await response.json();
+          
+          if (data.success) {
+            showToast('任务发布成功！');
+            updateWalletDisplay();
+            setTimeout(function() {
+              window.location.href = 'my-tasks.html';
+            }, 1500);
+          } else {
+            showToast(data.message, 'error');
+          }
+        } catch (err) {
+          showToast('发布失败，请稍后重试', 'error');
+          console.error(err);
+        }
+      }
     });
   </script>
 </body>

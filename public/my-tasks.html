@@ -54,226 +54,242 @@
 
   <script src="js/utils.js"></script>
   <script>
-    const API_BASE = '/api';
-    
-    document.addEventListener('DOMContentLoaded', () => {
-      if (!checkAuth()) return;
+    document.addEventListener('DOMContentLoaded', function() {
+      const API_BASE = '/api';
+      
+      function checkAuthAndInit() {
+        const user = getCurrentUser();
+        if (!user) {
+          window.location.href = 'index.html';
+          return false;
+        }
+        return true;
+      }
+      
+      if (!checkAuthAndInit()) return;
+      
       updateWalletDisplay();
+      setupLogout();
       setupTabs();
       loadReceivedTasks();
       loadPublishedTasks();
-    });
-    
-    function setupTabs() {
-      const filterBtns = document.querySelectorAll('.filter-btn');
-      filterBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-          filterBtns.forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
+      
+      function setupLogout() {
+        const logoutBtn = document.getElementById('logoutBtn');
+        if (logoutBtn) {
+          logoutBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            clearCurrentUser();
+            showToast('已退出登录');
+            setTimeout(function() {
+              window.location.href = 'index.html';
+            }, 1000);
+          });
+        }
+      }
+      
+      function setupTabs() {
+        const filterBtns = document.querySelectorAll('.filter-btn');
+        filterBtns.forEach(function(btn) {
+          btn.addEventListener('click', function() {
+            filterBtns.forEach(function(b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            
+            const tab = btn.dataset.tab;
+            document.getElementById('receivedTasks').classList.toggle('hidden');
+            document.getElementById('publishedTasks').classList.toggle('hidden');
+            
+            if (tab === 'received') {
+              document.getElementById('receivedTasks').classList.remove('hidden');
+            } else {
+              document.getElementById('publishedTasks').classList.remove('hidden');
+            }
+          });
+        });
+      }
+      
+      async function loadReceivedTasks() {
+        const user = getCurrentUser();
+        
+        try {
+          const response = await fetch(API_BASE + '/tasks/my-received?userId=' + user.id);
+          const data = await response.json();
           
-          const tab = btn.dataset.tab;
-          document.getElementById('receivedTasks').classList.toggle('hidden');
-          document.getElementById('publishedTasks').classList.toggle('hidden');
-          
-          if (tab === 'received') {
-            document.getElementById('receivedTasks').classList.remove('hidden');
-          } else {
-            document.getElementById('publishedTasks').classList.remove('hidden');
+          if (data.success) {
+            renderReceivedTasks(data.tasks);
           }
-        });
-      });
-    }
-    
-    async function loadReceivedTasks() {
-      const user = getCurrentUser();
-      
-      try {
-        const response = await fetch(`${API_BASE}/tasks/my-received?userId=${user.id}`);
-        const data = await response.json();
-        
-        if (data.success) {
-          renderReceivedTasks(data.tasks);
+        } catch (err) {
+          console.error('加载任务失败:', err);
         }
-      } catch (err) {
-        console.error('加载任务失败:', err);
       }
-    }
-    
-    async function loadPublishedTasks() {
-      const user = getCurrentUser();
       
-      try {
-        const response = await fetch(`${API_BASE}/tasks/my-published?userId=${user.id}`);
-        const data = await response.json();
+      async function loadPublishedTasks() {
+        const user = getCurrentUser();
         
-        if (data.success) {
-          renderPublishedTasks(data.tasks);
+        try {
+          const response = await fetch(API_BASE + '/tasks/my-published?userId=' + user.id);
+          const data = await response.json();
+          
+          if (data.success) {
+            renderPublishedTasks(data.tasks);
+          }
+        } catch (err) {
+          console.error('加载任务失败:', err);
         }
-      } catch (err) {
-        console.error('加载任务失败:', err);
-      }
-    }
-    
-    function renderReceivedTasks(tasks) {
-      const list = document.getElementById('receivedTasksList');
-      const empty = document.getElementById('receivedEmpty');
-      
-      if (tasks.length === 0) {
-        list.innerHTML = '';
-        empty.classList.remove('hidden');
-        return;
       }
       
-      empty.classList.add('hidden');
-      list.innerHTML = tasks.map(task => createTaskCard(task, 'received')).join('');
-      
-      document.querySelectorAll('.complete-btn').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          const taskId = btn.dataset.taskId;
-          await completeTask(taskId);
-        });
-      });
-    }
-    
-    function renderPublishedTasks(tasks) {
-      const list = document.getElementById('publishedTasksList');
-      const empty = document.getElementById('publishedEmpty');
-      
-      if (tasks.length === 0) {
-        list.innerHTML = '';
-        empty.classList.remove('hidden');
-        return;
-      }
-      
-      empty.classList.add('hidden');
-      list.innerHTML = tasks.map(task => createTaskCard(task, 'published')).join('');
-    }
-    
-    function createTaskCard(task, source) {
-      const typeBadgeClass = task.taskType === 'express' ? 'task-type-express' : 'task-type-food';
-      const typeText = getTaskTypeText(task.taskType);
-      
-      let statusClass = '';
-      let statusText = getTaskStatusText(task.status);
-      
-      switch (task.status) {
-        case 'pending':
-          statusClass = 'status-pending';
-          break;
-        case 'accepted':
-          statusClass = 'status-accepted';
-          break;
-        case 'completed':
-          statusClass = 'status-completed';
-          break;
-      }
-      
-      let extraInfo = '';
-      if (task.taskType === 'express') {
-        extraInfo = `
-          <div class="task-info">
-            <div class="info-item">
-              <span class="info-label">快递站位置</span>
-              <span class="info-value">${task.stationLocation}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">快递单号</span>
-              <span class="info-value">${task.trackingNumber}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">收件人</span>
-              <span class="info-value">${task.name}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">联系电话</span>
-              <span class="info-value">${task.phone}</span>
-            </div>
-          </div>
-        `;
-      } else {
-        const imageHtml = task.foodImage ? `<img src="${task.foodImage}" class="task-image" alt="外卖图片">` : '';
-        extraInfo = `
-          <div class="task-info">
-            <div class="info-item">
-              <span class="info-label">外卖手机号</span>
-              <span class="info-value">${task.foodPhone}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">外卖商家</span>
-              <span class="info-value">${task.merchant}</span>
-            </div>
-          </div>
-          ${imageHtml}
-        `;
-      }
-      
-      let actionButtons = '';
-      if (source === 'received' && task.status === 'accepted') {
-        actionButtons = `
-          <div class="action-buttons">
-            <button class="btn btn-success btn-small complete-btn" data-task-id="${task.id}">
-              完成任务
-            </button>
-          </div>
-        `;
-      }
-      
-      return `
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <span class="task-type-badge ${typeBadgeClass}">${typeText}</span>
-              <span class="task-status ${statusClass}">${statusText}</span>
-            </div>
-            <span class="reward-badge">¥${task.reward.toFixed(2)}</span>
-          </div>
-          ${extraInfo}
-          <div class="info-item" style="margin-bottom: 15px;">
-            <span class="info-label">发布时间</span>
-            <span class="info-value">${formatDate(task.createdAt)}</span>
-          </div>
-          ${actionButtons}
-        </div>
-      `;
-    }
-    
-    async function completeTask(taskId) {
-      const user = getCurrentUser();
-      
-      try {
-        const response = await fetch(`${API_BASE}/tasks/complete`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            taskId,
-            completerId: user.id
-          })
-        });
+      function renderReceivedTasks(tasks) {
+        const list = document.getElementById('receivedTasksList');
+        const empty = document.getElementById('receivedEmpty');
         
-        const data = await response.json();
+        if (tasks.length === 0) {
+          list.innerHTML = '';
+          empty.classList.remove('hidden');
+          return;
+        }
         
-        if (data.success) {
-          showToast('任务完成，酬劳已到账！');
-          updateWalletDisplay();
-          setTimeout(() => {
-            loadReceivedTasks();
-          }, 1000);
+        empty.classList.add('hidden');
+        list.innerHTML = tasks.map(function(task) { return createTaskCard(task, 'received'); }).join('');
+        
+        document.querySelectorAll('.complete-btn').forEach(function(btn) {
+          btn.addEventListener('click', async function() {
+            const taskId = btn.dataset.taskId;
+            await completeTask(taskId);
+          });
+        });
+      }
+      
+      function renderPublishedTasks(tasks) {
+        const list = document.getElementById('publishedTasksList');
+        const empty = document.getElementById('publishedEmpty');
+        
+        if (tasks.length === 0) {
+          list.innerHTML = '';
+          empty.classList.remove('hidden');
+          return;
+        }
+        
+        empty.classList.add('hidden');
+        list.innerHTML = tasks.map(function(task) { return createTaskCard(task, 'published'); }).join('');
+      }
+      
+      function createTaskCard(task, source) {
+        const typeBadgeClass = task.taskType === 'express' ? 'task-type-express' : 'task-type-food';
+        const typeText = getTaskTypeText(task.taskType);
+        
+        let statusClass = '';
+        let statusText = getTaskStatusText(task.status);
+        
+        switch (task.status) {
+          case 'pending':
+            statusClass = 'status-pending';
+            break;
+          case 'accepted':
+            statusClass = 'status-accepted';
+            break;
+          case 'completed':
+            statusClass = 'status-completed';
+            break;
+        }
+        
+        let extraInfo = '';
+        if (task.taskType === 'express') {
+          extraInfo = `
+            <div class="task-info">
+              <div class="info-item">
+                <span class="info-label">快递站位置</span>
+                <span class="info-value">${task.stationLocation}</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">快递单号</span>
+                <span class="info-value">${task.trackingNumber}</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">收件人</span>
+                <span class="info-value">${task.name}</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">联系电话</span>
+                <span class="info-value">${task.phone}</span>
+              </div>
+            </div>
+          `;
         } else {
-          showToast(data.message, 'error');
+          const imageHtml = task.foodImage ? `<img src="${task.foodImage}" class="task-image" alt="外卖图片">` : '';
+          extraInfo = `
+            <div class="task-info">
+              <div class="info-item">
+                <span class="info-label">外卖手机号</span>
+                <span class="info-value">${task.foodPhone}</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">外卖商家</span>
+                <span class="info-value">${task.merchant}</span>
+              </div>
+            </div>
+            ${imageHtml}
+          `;
         }
-      } catch (err) {
-        showToast('操作失败，请稍后重试', 'error');
-        console.error(err);
+        
+        let actionButtons = '';
+        if (source === 'received' && task.status === 'accepted') {
+          actionButtons = `
+            <div class="action-buttons">
+              <button class="btn btn-success btn-small complete-btn" data-task-id="${task.id}">
+                完成任务
+              </button>
+            </div>
+          `;
+        }
+        
+        return `
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <span class="task-type-badge ${typeBadgeClass}">${typeText}</span>
+                <span class="task-status ${statusClass}">${statusText}</span>
+              </div>
+              <span class="reward-badge">¥${task.reward.toFixed(2)}</span>
+            </div>
+            ${extraInfo}
+            <div class="info-item" style="margin-bottom: 15px;">
+              <span class="info-label">发布时间</span>
+              <span class="info-value">${formatDate(task.createdAt)}</span>
+            </div>
+            ${actionButtons}
+          </div>
+        `;
       }
-    }
-    
-    document.getElementById('logoutBtn').addEventListener('click', (e) => {
-      e.preventDefault();
-      clearCurrentUser();
-      showToast('已退出登录');
-      setTimeout(() => {
-        window.location.href = 'index.html';
-      }, 1000);
+      
+      async function completeTask(taskId) {
+        const user = getCurrentUser();
+        
+        try {
+          const response = await fetch(API_BASE + '/tasks/complete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              taskId: taskId,
+              completerId: user.id
+            })
+          });
+          
+          const data = await response.json();
+          
+          if (data.success) {
+            showToast('任务完成，酬劳已到账！');
+            updateWalletDisplay();
+            setTimeout(function() {
+              loadReceivedTasks();
+            }, 1000);
+          } else {
+            showToast(data.message, 'error');
+          }
+        } catch (err) {
+          showToast('操作失败，请稍后重试', 'error');
+          console.error(err);
+        }
+      }
     });
   </script>
 </body>
