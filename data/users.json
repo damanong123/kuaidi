@@ -1,0 +1,18 @@
+[
+  {
+    "id": "96a9f426-24e4-4bb6-8cdd-ea1dd52f91c3",
+    "username": "testuser",
+    "password": "123456",
+    "phone": "13800138000",
+    "wallet": 0,
+    "createdAt": "2026-05-02T09:30:20.520Z"
+  },
+  {
+    "id": "75200432-d9be-424d-bbba-b8199a67433c",
+    "username": "a",
+    "password": "a",
+    "phone": "a",
+    "wallet": 0,
+    "createdAt": "2026-05-02T09:30:50.837Z"
+  }
+]

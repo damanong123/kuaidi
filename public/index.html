@@ -33,7 +33,7 @@
         </form>
       </div>
       
-      <div class="auth-form hidden" id="registerForm">
+      <div class="auth-form hidden" id="registerFormDiv">
         <form id="registerFormEl">
           <div class="form-group">
             <label for="registerUsername">用户名</label>
@@ -55,88 +55,100 @@
 
   <script src="js/utils.js"></script>
   <script>
-    const API_BASE = '/api';
-    
-    const loginTab = document.getElementById('loginTab');
-    const registerTab = document.getElementById('registerTab');
-    const loginForm = document.getElementById('loginForm');
-    const registerForm = document.getElementById('registerForm');
-    const loginFormEl = document.getElementById('loginFormEl');
-    const registerFormEl = document.getElementById('registerFormEl');
-    
-    loginTab.addEventListener('click', () => {
-      loginTab.classList.add('active');
-      registerTab.classList.remove('active');
-      loginForm.classList.remove('hidden');
-      registerForm.classList.add('hidden');
-    });
-    
-    registerTab.addEventListener('click', () => {
-      registerTab.classList.add('active');
-      loginTab.classList.remove('active');
-      registerForm.classList.remove('hidden');
-      loginForm.classList.add('hidden');
-    });
-    
-    loginFormEl.addEventListener('submit', async (e) => {
-      e.preventDefault();
+    document.addEventListener('DOMContentLoaded', function() {
+      const API_BASE = '/api';
       
-      const username = document.getElementById('loginUsername').value;
-      const password = document.getElementById('loginPassword').value;
+      const loginTab = document.getElementById('loginTab');
+      const registerTab = document.getElementById('registerTab');
+      const loginFormDiv = document.getElementById('loginForm');
+      const registerFormDiv = document.getElementById('registerFormDiv');
+      const loginFormEl = document.getElementById('loginFormEl');
+      const registerFormEl = document.getElementById('registerFormEl');
       
-      try {
-        const response = await fetch(`${API_BASE}/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username, password })
-        });
+      loginTab.addEventListener('click', function() {
+        loginTab.classList.add('active');
+        registerTab.classList.remove('active');
+        loginFormDiv.classList.remove('hidden');
+        registerFormDiv.classList.add('hidden');
+      });
+      
+      registerTab.addEventListener('click', function() {
+        registerTab.classList.add('active');
+        loginTab.classList.remove('active');
+        registerFormDiv.classList.remove('hidden');
+        loginFormDiv.classList.add('hidden');
+      });
+      
+      loginFormEl.addEventListener('submit', async function(e) {
+        e.preventDefault();
         
-        const data = await response.json();
+        const username = document.getElementById('loginUsername').value;
+        const password = document.getElementById('loginPassword').value;
         
-        if (data.success) {
-          setCurrentUser(data.user);
-          showToast('登录成功！');
-          setTimeout(() => {
-            window.location.href = 'home.html';
-          }, 1000);
-        } else {
-          showToast(data.message, 'error');
+        if (!username || !password) {
+          showToast('请填写用户名和密码', 'error');
+          return;
         }
-      } catch (err) {
-        showToast('登录失败，请稍后重试', 'error');
-        console.error(err);
-      }
-    });
-    
-    registerFormEl.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      
-      const username = document.getElementById('registerUsername').value;
-      const password = document.getElementById('registerPassword').value;
-      const phone = document.getElementById('registerPhone').value;
-      
-      try {
-        const response = await fetch(`${API_BASE}/register`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username, password, phone })
-        });
         
-        const data = await response.json();
-        
-        if (data.success) {
-          setCurrentUser(data.user);
-          showToast('注册成功！');
-          setTimeout(() => {
-            window.location.href = 'home.html';
-          }, 1000);
-        } else {
-          showToast(data.message, 'error');
+        try {
+          const response = await fetch(`${API_BASE}/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+          });
+          
+          const data = await response.json();
+          
+          if (data.success) {
+            setCurrentUser(data.user);
+            showToast('登录成功！');
+            setTimeout(function() {
+              window.location.href = 'home.html';
+            }, 1000);
+          } else {
+            showToast(data.message || '登录失败', 'error');
+          }
+        } catch (err) {
+          console.error('登录错误:', err);
+          showToast('网络错误，请稍后重试', 'error');
         }
-      } catch (err) {
-        showToast('注册失败，请稍后重试', 'error');
-        console.error(err);
-      }
+      });
+      
+      registerFormEl.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const username = document.getElementById('registerUsername').value;
+        const password = document.getElementById('registerPassword').value;
+        const phone = document.getElementById('registerPhone').value;
+        
+        if (!username || !password || !phone) {
+          showToast('请填写完整信息', 'error');
+          return;
+        }
+        
+        try {
+          const response = await fetch(`${API_BASE}/register`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password, phone })
+          });
+          
+          const data = await response.json();
+          
+          if (data.success) {
+            setCurrentUser(data.user);
+            showToast('注册成功！');
+            setTimeout(function() {
+              window.location.href = 'home.html';
+            }, 1000);
+          } else {
+            showToast(data.message || '注册失败', 'error');
+          }
+        } catch (err) {
+          console.error('注册错误:', err);
+          showToast('网络错误，请稍后重试', 'error');
+        }
+      });
     });
   </script>
 </body>
